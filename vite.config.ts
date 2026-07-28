@@ -21,7 +21,7 @@ export default defineConfig(({mode}) => {
         cssFileName: "aksaradoc",
       },
       rolldownOptions: library ? {
-        external: /^(react|react-dom|lucide-react|use-sync-external-store)(\/.*)?$/,
+        external: /^(@tiptap|react|react-dom|lucide-react|use-sync-external-store)(\/.*)?$/,
         output: { banner: '"use client";' },
       } : {},
     } : {

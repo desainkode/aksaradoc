@@ -38,8 +38,8 @@
     "dev": "vite",
     "preview": "vite preview",
     "build:demo": "vite build",
-    "build:lib": "vite build --mode library && vite build --mode standalone",
-    "build": "npm run build:demo && npm run build:lib",
+    "build:lib": "node scripts/build.mjs library standalone",
+    "build": "node scripts/build.mjs production library standalone",
     "prepack": "npm run build:lib",
     "test:pagination": "node --experimental-strip-types --test scripts/pagination.test.mjs",
     "test:files": "node --experimental-strip-types --test scripts/files.test.mjs",
@@ -58,7 +58,9 @@
     "test:phase-c": "node --test scripts/phase-c.test.mjs",
     "test:phase-d": "node --test scripts/phase-d.test.mjs",
     "test:spec": "node --test scripts/spec.test.mjs",
-    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:phase-a && npm run test:phase-b && npm run test:phase-c && npm run test:phase-d && npm run test:spec && node scripts/standalone-test.mjs && node scripts/package-test.mjs",
+    "test:fidelity": "node --test scripts/fidelity.test.mjs",
+    "test:visual": "node scripts/fidelity-browser.mjs",
+    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:phase-a && npm run test:phase-b && npm run test:phase-c && npm run test:phase-d && npm run test:spec && npm run test:fidelity && node scripts/standalone-test.mjs && node scripts/package-test.mjs",
     "release:local": "npm test && node scripts/release.mjs"
   },
   "peerDependencies": {
@@ -67,9 +69,6 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
-    "@tiptap/pm": "^3.35.3",
-    "@tiptap/react": "^3.35.3",
-    "@tiptap/starter-kit": "^3.35.3",
     "@types/papaparse": "^5.5.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
@@ -90,6 +89,10 @@
     "vite": "^8.4.5"
   },
   "dependencies": {
-    "use-sync-external-store": "^1.7.0"
+    "use-sync-external-store": "^1.7.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3"
   }
 }

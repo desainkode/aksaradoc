@@ -1,3 +1,5 @@
+import {extend} from "./extensions";
+import type {Integration} from "../../types/integration";
 import { SearchExtension, searchKey } from "./search";
 import { createContext, useContext, useLayoutEffect, useRef, useState } from "react";
 import { Node, useEditor, type Editor } from "@tiptap/react";
@@ -40,7 +42,7 @@ export function partKey(s:Settings,n:number,starts:number[],independent:string[]
   return section + "/" + type;
 }
 
-function usePart(part: Part, s: Settings, page: number, editing: Section, initial?:SavedPart) {
+function usePart(part: Part, s: Settings, page: number, editing: Section, options:Integration, initial?:SavedPart) {
   const [independent, setIndependent] = useState<string[]>(initial?.independent ?? []);
   const states = useRef(new Map<string, EditorState>());
   const [, refresh] = useState(0);
@@ -52,8 +54,8 @@ function usePart(part: Part, s: Settings, page: number, editing: Section, initia
   const editor = useEditor({
     injectCSS:false,
     content:initial?.documents[current.current],
-    extensions: [StarterKit.configure({link:{openOnClick:false}}), ...documentNodes.filter(n=>!["pageBreak","tableOfContents","noteReference"].includes(n.name)),
-      FontStyle, ParagraphFormat, ...Scripts, PastePreference, field, alignmentTab, SearchExtension],
+    extensions: extend([StarterKit.configure({trailingNode:false,link:{openOnClick:false}}), ...documentNodes.filter(n=>!["pageBreak","tableOfContents","noteReference"].includes(n.name)),
+      FontStyle, ParagraphFormat, ...Scripts, PastePreference, field, alignmentTab, SearchExtension],options),
     immediatelyRender:false,
     editable: false,
     editorProps: { attributes: { role:"textbox", "aria-label":part==="header"?"Header":"Footer",
@@ -114,13 +116,13 @@ function usePart(part: Part, s: Settings, page: number, editing: Section, initia
   return { editor, key, linked, independent, toggleLink, content, exportPart };
 }
 
-export function useRunningParts(body:Editor|null, workspace:ReturnType<typeof useSettings>, tab:(t:Tab)=>void, file?:OpenDocument) {
+export function useRunningParts(body:Editor|null, workspace:ReturnType<typeof useSettings>, tab:(t:Tab)=>void, options:Integration,file?:OpenDocument) {
   const {settings:s,update,readOnly}=workspace;
   const [target,select]=useState<{part:Section;page:number}>({part:"body",page:1});
   const editing=readOnly?"body":target.part;
   const page=editing==="body"?s.page:Math.min(target.page,s.pages);
-  const header=usePart("header",s,page,editing,file?.header);
-  const footer=usePart("footer",s,page,editing,file?.footer);
+  const header=usePart("header",s,page,editing,options,file?.header);
+  const footer=usePart("footer",s,page,editing,options,file?.footer);
   const active=editing==="body"?body:editing==="header"?header.editor:footer.editor;
   const [showBody,setShowBody]=useState(true);
   function go(part:Section,n=page) {

@@ -1,3 +1,5 @@
+import {useControls} from "../control";
+import {serialize} from "../fidelity";
 import { createContext, lazy, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X } from "lucide-react";
@@ -20,6 +22,7 @@ export function DocumentActions({children,onSave,id,replace,autoSaveKey,offerRec
   children:ReactNode;onSave?:AksaraDocProps["onSave"];id:string;
   replace:(doc:OpenDocument)=>void;autoSaveKey?:string;offerRecovery:boolean;
 }) {
+  const controls=useControls();
   const parts=useParts();
   const {settings:s,readOnly}=useWorkspace();
   const [mode,setMode]=useState<"print"|"pdf"|null>(null);
@@ -53,14 +56,16 @@ export function DocumentActions({children,onSave,id,replace,autoSaveKey,offerRec
   async function load(file:File) {
     const token=++request.current;
     const isWord=/\.docx$/i.test(file.name);
+    if(isWord&&controls?.options.features?.importDocx===false)return fail("DOCX import disabled");
     try {
       if(isWord) {
         if(!parts.body || !parts.header.editor) return;
         if(file.size>32*1024*1024) return fail("Word documents must be 32 MB or smaller.");
         setProgress("Opening Word document…");
-        const [{importDocx},data]=await Promise.all([import("../word/importDocx"),file.arrayBuffer()]);
-        if(token===request.current) show({kind:"replace",action:"Open",
-          ...importDocx(file.name,data,parts.body.schema,parts.header.editor.schema)});
+        const [{openWord},data]=await Promise.all([import("../word/importDocx"),file.arrayBuffer()]);
+        if(token!==request.current)return;
+        const result=await openWord(file.name,data,parts.body.schema,parts.header.editor.schema);
+        if(token===request.current) show({kind:"replace",action:"Open",...result});
         return;
       }
       const text=await file.text();
@@ -82,8 +87,9 @@ export function DocumentActions({children,onSave,id,replace,autoSaveKey,offerRec
     if(!parts.body) return;
     drafts.flush();
     const doc=snapshot(s,parts);
-    if(onSave) {onSave({html:parts.body.getHTML(),json:doc});return;}
+    if(onSave) {onSave({html:serialize(parts.body.state.doc),json:doc});return;}
     download(new Blob([JSON.stringify(doc)],{type:"application/json"}),"json");
+    controls?.api.markAsSaved();
     message("JSON download requested");
   }
   async function share(){
@@ -157,6 +163,7 @@ export function DocumentActions({children,onSave,id,replace,autoSaveKey,offerRec
       const key=e.key.toLowerCase();
       if(key==="s" || key==="p" || key==="o") {
         e.preventDefault();
+        if(controls?.options.features?.[key==="s"?"save":key==="o"?"openDocument":"print"]===false)return;
         if(key==="s") save(); else if(key==="o") open(); else preview();
       }
     }}>
@@ -183,6 +190,7 @@ export function DocumentActions({children,onSave,id,replace,autoSaveKey,offerRec
       {modal?.kind==="replace" && <Dialog title={modal.action==="Create"?"New document":modal.action+" document"}
         action={modal.failed?"Discard changes":modal.action} close={close} submit={()=>{
           if(drafts.flush()===false && !modal.failed) return show({...modal,failed:true});
+          if(controls?.locked(modal.file))return fail("Protected content");
           replace(modal.file);
         }}>
         <p className="break-words">Replace “{title}” with {modal.action==="Create" && !modal.template?"a blank document":"“"+modal.file.title+"”"}?</p>

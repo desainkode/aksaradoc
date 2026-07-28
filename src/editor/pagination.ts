@@ -112,8 +112,22 @@ export function flowPages(editor:Editor,scale:number,height:number,gap:number,to
     }
     function place(el:HTMLElement) {
       const box=el.getBoundingClientRect();
-      if(local(box.bottom)+shift<=limit()+0.5) return;
       const y=local(box.top);
+      if(el.dataset.paraPagebefore==="1")advance(y,before(el));
+      let next=el.nextElementSibling;
+      while(next?.classList.contains("auto-page-space"))next=next.nextElementSibling;
+      if(el.dataset.paraKeepnext==="1"&&next&&!next.hasAttribute("data-break")){
+        const end=Math.min(local(next.getBoundingClientRect().bottom),local(next.getBoundingClientRect().top)+(parseFloat(getComputedStyle(next).lineHeight)||20));
+        if(end+shift>limit()+0.5&&end-y<=height-top-bottom)advance(y,before(el));
+      }
+      if(local(box.bottom)+shift<=limit()+0.5) return;
+      if(box.height/scale<=height-top-bottom){
+        const line=parseFloat(getComputedStyle(el).lineHeight)||0;
+        const available=limit()-y-shift;
+        if(el.dataset.paraKeeplines==="1"||(el.dataset.paraWidows==="1"&&(available<2*line||box.height/scale-available<line))){
+          advance(y,before(el));return;
+        }
+      }
       if(el.matches("p,h1,h2,h3,h4,h5,h6,pre")) lines(el,y);
       else if(el.matches("ul,ol,blockquote,table,tbody") && box.height/scale>height-top-bottom) {
         for(const child of Array.from(el.children) as HTMLElement[]) {

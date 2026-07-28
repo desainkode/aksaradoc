@@ -18,9 +18,11 @@ try {
   npm(test,"install","--ignore-scripts","--no-audit","--no-fund","--prefer-offline",
     "./"+packed.filename,...["react","react-dom","lucide-react","@types/react","@types/react-dom"].map(p=>p+"@"+manifest.devDependencies[p].replace("^","")));
   writeFileSync(join(test,"consumer.tsx"),`
-    import {AksaraDoc, type SavedDocument} from "@desainkode/aksaradoc";
+    import {AksaraDoc, type AksaraDocRef, type SavedDocument} from "@desainkode/aksaradoc";
     const save=(doc:SavedDocument)=>doc.title.trim();
-    const view=<AksaraDoc style={{height:"80vh"}} documentTitle="Draft" onSave={({json})=>save(json)}
+    import {createRef} from "react";
+    const ref=createRef<AksaraDocRef>();
+    const view=<AksaraDoc ref={ref} features={{sourceCode:true}} template={{enabled:true}} onReady={api=>api.insertPlaceholder("name")} style={{height:"80vh"}} documentTitle="Draft" onSave={({json})=>save(json)}
       defaultContent="<p>Test</p>" onChange={({html,json})=>console.log(html,json.content?.length)} />;
   `);
   execFileSync(process.execPath,[join(project,"node_modules/typescript/bin/tsc"),"--strict","--noEmit",

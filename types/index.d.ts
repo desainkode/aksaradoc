@@ -16,7 +16,9 @@ export interface AksaraDocContent {
   html: string;
   json: DocumentNode;
 }
-export interface AksaraDocProps {
+import type {Integration} from "./integration";
+export * from "./integration";
+export interface AksaraDocProps extends Integration {
   value?: string | DocumentNode;
   defaultContent?: string | DocumentNode;
   documentTitle?: string;
@@ -24,7 +26,7 @@ export interface AksaraDocProps {
   readOnly?: boolean;
   className?: string;
   style?: CSSProperties;
-  /** Initial body as trusted HTML or TipTap JSON. Read only on mount. */
+  /** Initial body as HTML or TipTap JSON. Read only on mount. */
   initialContent?: string | DocumentNode;
   initialTitle?: string;
   /** Enable local draft recovery. Use a stable, distinct key for each workspace. */

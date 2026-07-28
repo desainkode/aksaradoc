@@ -8,6 +8,30 @@
 
 Editor dokumen berbasis React 19 dan TipTap dengan ribbon, pengaturan kertas, kop surat, kaki halaman, dan pratinjau cetak.
 
+## Integrasi dan fidelitas dokumen di sumber lokal
+
+Perubahan ini belum diterbitkan ke registry. Jalankan `npm ci`, lalu `npm run dev` dan buka `/examples/integration/` untuk mencoba ref React, token, blok terlindungi, ribbon tambahan, HTML source, kop dan footer, serta ekspor HTML cetak. Untuk menguji dari proyek lain, jalankan `npm test` dan pasang TGZ dari `dist/verification/`.
+
+```tsx
+"use client";
+import { useRef } from "react";
+import { AksaraDoc, type AksaraDocRef } from "@desainkode/aksaradoc";
+import "@desainkode/aksaradoc/style.css";
+
+export function TemplateEditor() {
+  const ref = useRef<AksaraDocRef>(null);
+  return <>
+    <button onClick={() => ref.current?.insertPlaceholder("name")}>Nama</button>
+    <AksaraDoc ref={ref} initialContent="<p>Halo {{name}}</p>"
+      template={{enabled:true, variables:[{name:"name", label:"Nama"}]}}
+      features={{sourceCode:true}} compatibility={{mode:"preserve", showWarnings:true}}
+      onSave={({json}) => localStorage.setItem("doc",JSON.stringify(json))} />
+  </>;
+}
+```
+
+[API](docs/editor-api.md) · [Matriks HTML](docs/supported-html.md) · [CSS](docs/supported-css.md) · [Tabel](docs/table-formatting.md) · [Ekstensi](docs/extensions.md) · [Template](docs/placeholders.md) · [Keamanan](docs/security.md) · [Migrasi](docs/migration-guide.md) · [Pengujian](docs/testing.md) · [Hasil](docs/document-fidelity-results.md)
+
 ## Instalasi dari npm
 
 Paket [`@desainkode/aksaradoc`](https://www.npmjs.com/package/@desainkode/aksaradoc) tersedia di npm. Untuk memasang versi demo di proyek React 19 atau Next.js dengan React 19, jalankan perintah berikut.
@@ -171,6 +195,35 @@ Buka **Home → Ejaan** atau klik **Ejaan** di bilah status. Garis merah bergelo
 **AutoCorrect** awalnya nonaktif. Aktifkan untuk mengubah misalnya `Resiko` menjadi `Risiko` ketika mengetik spasi, titik, koma, titik koma, tanda seru, tanda tanya, atau kurung tutup. **Ctrl+Z** membatalkan koreksi. Membuka dokumen dan menempelkan teks tidak langsung mengganti kata.
 
 Pemeriksaan berlaku pada isi utama dokumen. Pengaturan dan kata yang diabaikan berlaku selama sesi dokumen, tanpa disimpan ke berkas. Daftar lokal bukan kamus lengkap. Editor juga meminta pemeriksaan bahasa Indonesia dari browser, yang bergantung pada kamus dan pengaturan browser. Saran bawaan browser terpisah dari hitungan panel.
+
+## Mengatur paragraf, daftar dan zoom
+
+- Pilih teks, lalu buka **Home → Line & Paragraph Spacing → Line Spacing Options...**. Atur **Before** dan **After** dalam poin. Pilih **Exactly** untuk tinggi tetap, **At least** untuk tinggi minimum, atau **Multiple** untuk kelipatan bebas. Periksa pratinjau dan pilih **OK**.
+- Atur inden baris pertama atau gantung melalui **Special**. Tab **Line and Page Breaks** mengatur pemisahan paragraf dan halaman. Tinggi minimum di peramban menggunakan perkiraan tinggi baris berdasarkan ukuran huruf.
+- Panah di samping **Bullets** dan **Numbering** membuka galeri simbol dan format angka. Pilih **Multilevel List** untuk daftar bertingkat. Gunakan **Increase Level** dan **Decrease Level** untuk mengubah tingkat.
+- Cubit trackpad di atas area dokumen atau gunakan Ctrl + roda mouse untuk mengatur zoom 50–150%. Klik persentase pada bilah status untuk kembali ke 100%.
+
+## Memotong gambar
+
+Pilih gambar lalu klik **Picture Format → Crop**. Delapan pegangan hitam muncul langsung pada gambar di halaman. Seret sisi atau sudut untuk mengatur batas. Bagian gelap akan dipotong. Seret bagian terang untuk memindahkan area pilihan tanpa mengubah ukurannya. Saat pegangan mendapat fokus, gunakan tombol panah untuk menggesernya sebesar 1% dari ukuran gambar sumber.
+
+Tekan **Enter**, klik **Apply**, atau klik di luar gambar untuk menerapkan potongan. Tekan **Escape** atau pilih **Cancel** untuk membatalkan. Buka **Crop** lagi untuk menyesuaikan batas atau pilih **Reset crop → Apply** untuk mengembalikan seluruh gambar. Menu **Shape** tetap menyediakan potongan berbentuk oval, bintang dan bentuk lainnya.
+
+Klik panah di samping **Crop** atau gunakan opsi berikut selama menyunting gambar di halaman.
+
+- **Aspect Ratio** menyediakan 11 rasio persegi, potret dan lanskap, termasuk 1:1, 4:3, 16:9 dan 9:16. Pegangan mempertahankan rasio selama sesi ini. Pilih **Freeform** untuk mengubah setiap sisi secara bebas.
+- **Fill** memperbesar atau memperkecil gambar secara proporsional hingga memenuhi bingkai. Seret area terang untuk memilih bagian gambar yang terlihat.
+- **Fit** menampilkan seluruh gambar tanpa mengubah ukuran bingkai. Pola kotak-kotak menandai ruang transparan. Tombol Fit nonaktif saat rasio bingkai berbeda lebih dari 21 kali dari rasio sumber karena batas potongan DOCX yang didukung editor.
+
+Jika gambar dan bingkai sudah berproporsi sama, Fill dan Fit dapat terlihat identik. Coba rasio lain lalu pilih **Apply**. DOCX menyimpan gambar sumber dan potongan yang bisa diedit lagi di Word.
+
+## Menyunting ulang latar gambar di Word
+
+1. Di AksaraDoc pilih gambar, lalu **Picture Format → Remove Background**. Koreksi gambar dengan **Keep** dan **Remove**.
+2. Biarkan **Keep original and brush history in file for editing** aktif, pilih **Keep Changes**, lalu ekspor DOCX.
+3. Di Word desktop pilih gambar dan buka **Picture Format → Remove Background**. Gunakan **Delete Mark** untuk menghapus tanda lama atau **Mark Areas to Keep** dan **Mark Areas to Remove** untuk menambah tanda. Pilih **Keep Changes** lalu simpan.
+
+Opsi **Add edge guides for Word** aktif secara bawaan. AksaraDoc menambahkan tanda Keep dan Remove di sekitar tepi dan celah gambar untuk membantu Word saat menghitung ulang latar. Untuk gambar kecil, Word mendapat salinan kerja hingga 3× agar tepi lebih stabil saat dihitung ulang. Ukuran cetak tetap sama, tetapi ukuran DOCX bisa bertambah. Nonaktifkan opsi ini sebelum **Keep Changes** untuk menggunakan resolusi asli dan tanda manual saja. Tepi lembut dan bagian rambut masih dapat berubah saat Word menghitung ulang. Berkas yang dapat disunting menyertakan gambar asli, termasuk latar tersembunyi. Untuk membagikan hasil kuas tanpa gambar asli, nonaktifkan penyimpanan riwayat sebelum memilih **Keep Changes** dan ekspor berkas baru.
 
 ## Bertukar dokumen Microsoft Word
 

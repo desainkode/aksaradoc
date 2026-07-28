@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Editor } from "@tiptap/react";
+import {NodeSelection} from "@tiptap/pm/state";
 import { ChartColumn, ImagePlus, Camera, Workflow } from "lucide-react";
 import { Menu, Tool } from "./Controls";
 import { Dialog } from "../Dialog";
@@ -7,7 +8,19 @@ import { Dialog } from "../Dialog";
 import { ShapeGallery } from "./ShapeGallery";
 
 export function picture(editor: Editor, src: string, alt: string, width = 55) {
-  editor.chain().focus().insertContent({ type: "picture", attrs: { src, alt, width } }).run();
+  if(!editor.isEditable) return;
+  const alignment=editor.state.selection.$from.parent.attrs["text-align"];
+  const align=["left","center","right"].includes(alignment)?alignment:"center";
+  editor.chain().focus().insertContent({type:"picture",attrs:{src,alt,width,align}}).command(({tr})=>{
+    // Restrict the selection to the inserted range, even for adjacent copies.
+    tr.mapping.maps.at(-1)?.forEach((_a,_b,from,to)=>{
+      tr.doc.nodesBetween(from,to,(node,pos)=>{
+        if(node.type.name==="picture" && node.attrs.src===src)
+          tr.setSelection(NodeSelection.create(tr.doc,pos));
+      });
+    });
+    return true;
+  }).run();
 }
 
 export function fileInsert(editor: Editor, file: File, image: boolean, report: (message: string) => void) {

@@ -91,7 +91,7 @@ export function resize(e:Editor,widths?:number[],heights?:number[],fit="fixed"){
       const b=r.map.findCell(off);
       tr.setNodeAttribute(r.tableStart+off,"colwidth",fit==="fixed"?widths.slice(b.left,b.right):null);
     }
-    patch(tr,r.tableStart-1,{fit,width:widths.reduce((a,b)=>a+b,0)/cm/r.table.firstChild!.childCount});
+    patch(tr,r.tableStart-1,{fit,columns:null,width:widths.reduce((a,b)=>a+b,0)/cm/r.table.firstChild!.childCount});
   }
   heights?.forEach((h,i)=>tr.setNodeAttribute(r.rows[i],"rowHeight",h));
   e.view.dispatch(tr);

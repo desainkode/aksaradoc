@@ -1,3 +1,10 @@
+# Perubahan lokal yang belum diterbitkan
+
+- Jalur validasi HTML dan JSON bersama, pelestarian CSS, kolom tabel, atribut serta token template.
+- Ref React dan instance standalone, ekstensi Tiptap, proteksi transaksi, konfigurasi ribbon dan mode sumber.
+- Ekspor HTML cetak, perbandingan PDF, contoh React dan fixture regresi.
+- Tinjau docs/migration-guide.md sebelum memperbarui integrasi. Versi registry tetap sama.
+
 # AksaraDoc 0.0.1
 
 Rilis demo lokal untuk React 19 dan HTML mandiri.

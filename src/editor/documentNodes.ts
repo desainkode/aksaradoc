@@ -1,3 +1,5 @@
+import {css} from "./fidelity";
+import type {DOMOutputSpec} from "@tiptap/pm/model";
 import { TextSelection } from "@tiptap/pm/state";
 import { Contents } from "./contents";
 import { TabSpace } from "./tabStops";
@@ -29,14 +31,23 @@ const tables = Extension.create({
 
 const table = Node.create({
   name: "table", group: "block", content: "tableRow+", isolating: true,
-  addAttributes: () => ({ ...tableFormat, fit: { default: "window" }, width: { default: 2 } }),
-  parseHTML: () => [{ tag: "table" }],
-  renderHTML: ({ node,HTMLAttributes }) => ["table", { ...HTMLAttributes,
-    style: [HTMLAttributes.style,node.attrs.fit === "fixed" ? "width:" + node.firstChild!.childCount * Number(node.attrs.width) + "cm" : ""].filter(Boolean).join(";") }, ["tbody", 0]],
+  addAttributes: () => ({ ...tableFormat, fit: { default: "window" }, width: { default: 2,parseHTML:el=>el.hasAttribute("fit")?Number(el.getAttribute("width"))||2:2,rendered:false },caption:{default:null,rendered:false,parseHTML:el=>(el as HTMLTableElement).caption?.textContent??null}, columns:{default:null,rendered:false,parseHTML:el=>{const cols=Array.from(el.querySelectorAll<HTMLElement>(":scope > colgroup > col")).flatMap(col=>Array<string>(Math.min(256,Number(col.getAttribute("span"))||1)).fill(css(col.style.cssText)));return cols.length?JSON.stringify(cols):null}} }),
+  parseHTML: () => [{ tag: "table" },{tag:"caption",ignore:true}],
+  renderHTML: ({ node,HTMLAttributes }) => {
+    const children:DOMOutputSpec[]=[];
+    if(node.attrs.caption!=null) children.push(["caption",String(node.attrs.caption)]);
+    if(node.attrs.columns){
+      const cols:string[]=JSON.parse(node.attrs.columns);
+      children.push(["colgroup",...cols.map((c):DOMOutputSpec=>["col",{style:css(c)}])]);
+    }
+    return ["table", { ...HTMLAttributes,width:node.attrs.fit==="fixed"?node.attrs.width:undefined,
+    style: [HTMLAttributes.style,node.attrs.fit === "fixed" ? "width:" + node.firstChild!.childCount * Number(node.attrs.width) + "cm" : ""].filter(Boolean).join(";") }, ...children, ["tbody", 0]];
+  },
 });
 const row = Node.create({
   name: "tableRow", content: "(tableCell | tableHeader)+",
-  addAttributes:()=>({rowHeight:{default:null,parseHTML:el=>parseFloat(el.style.height)||null,
+  addAttributes:()=>({section:{default:null,parseHTML:el=>["thead","tfoot"].includes(el.parentElement?.localName??"")?el.parentElement?.localName:el.dataset.adSection??null,renderHTML:a=>a.section?{"data-ad-section":a.section}:{}},
+    rowHeight:{default:null,parseHTML:el=>el.style.height.endsWith("px")?parseFloat(el.style.height)||null:null,
     renderHTML:a=>a.rowHeight?{style:"height:"+Number(a.rowHeight)+"px"}:{}}}),
   parseHTML: () => [{ tag: "tr" }], renderHTML: ({HTMLAttributes}) => ["tr", HTMLAttributes, 0],
 });
@@ -111,16 +122,43 @@ const box = Node.create({
     style: "width:" + Number(node.attrs.width) + "%;min-height:" + Number(node.attrs.height) + "px" }, 0],
 });
 
+// Only named presets can select a filter. Never interpolate an imported CSS filter.
+export const pictureFilters={
+  "Black and White":"grayscale(1)",Sepia:"sepia(1)",Vivid:"saturate(1.6)",
+  "Brighten":"brightness(1.2)",Darken:"brightness(.8)","High Contrast":"contrast(1.4)",
+  Negative:"invert(1)",Soft:"blur(1px)",Shadow:"drop-shadow(2px 3px 3px #0005)",
+};
+import {sides} from "./pictureEditsData";
+import {crops,camera,validKey} from "./pictureEffects";
 const picture = Node.create({
   name: "picture", group: "block", atom: true, draggable: true,
-  addAttributes: () => Object.fromEntries(Object.entries({ src: "", alt: "", width: 55,
-    angle: 0, align: "center", wrap: "none", layer: 0, x: 0, y: 0, groupId: "" }).map(([key, value]) => [key, { default: value }])),
-  parseHTML: () => [{ tag: "img[src]", getAttrs: el => /^data:image\/(png|jpeg|webp|gif);base64,/i.test(el.getAttribute("src") || "") ? {} : false }],
+  addAttributes: () => ({
+    sideCrop:{default:null,parseHTML:el=>el.getAttribute("data-ad-sides"),
+      renderHTML:a=>sides(a.sideCrop)?{"data-ad-sides":a.sideCrop}:{}},
+    brushSource:{default:null,parseHTML:el=>el.getAttribute("data-ad-original"),
+      renderHTML:a=>a.brushSource?{"data-ad-original":a.brushSource}:{}},
+    brushState:{default:null,parseHTML:el=>el.getAttribute("data-ad-brush"),
+      renderHTML:a=>a.brushState?{"data-ad-brush":a.brushState}:{}},
+    pictureBase:{default:null,parseHTML:el=>el.getAttribute("data-ad-base"),
+      renderHTML:a=>a.pictureBase?{"data-ad-base":a.pictureBase}:{}},
+    cropShape:{default:null,parseHTML:el=>el.getAttribute("data-ad-crop"),
+      renderHTML:a=>Object.hasOwn(crops,a.cropShape)?{"data-ad-crop":a.cropShape}:{}},
+    transparentColor:{default:null,parseHTML:el=>el.getAttribute("data-ad-key"),
+      renderHTML:a=>validKey(a.transparentColor)?{"data-ad-key":a.transparentColor}:{}},
+    projection:{default:null,parseHTML:el=>el.getAttribute("data-ad-projection"),
+      renderHTML:a=>camera(a.projection)?{"data-ad-projection":a.projection}:{}},
+    photoEffect:{default:null,parseHTML:el=>el.getAttribute("data-ad-photo"),
+      renderHTML:a=>Object.hasOwn(pictureFilters,a.photoEffect)?{"data-ad-photo":a.photoEffect,
+        style:"filter:"+pictureFilters[a.photoEffect as keyof typeof pictureFilters]}:{}},
+    ...Object.fromEntries(Object.entries({ src: "", alt: "", width: 55,
+    angle: 0, align: "center", wrap: "none", layer: 0, x: 0, y: 0, groupId: "" }).map(([key, value]) => [key, { default: value }]))}),
+  parseHTML: () => [{ tag: "img[src]" }],
   renderHTML: ({ node, HTMLAttributes }) => {
     const a = node.attrs;
     const margin = a.align === "left" ? "0 auto 0 0" : a.align === "right" ? "0 0 0 auto" : "0 auto";
     const wrap = ["left","right"].includes(a.wrap) ? a.wrap : "none";
-    return ["img", { ...HTMLAttributes, style: `width:${Number(a.width)}%;margin:${margin};float:${wrap};position:relative;left:${Number(a.x)}px;top:${Number(a.y)}px;z-index:${Number(a.layer)};transform:rotate(${Number(a.angle)}deg)` }];
+    const {style="",...rest}=HTMLAttributes;
+    return ["img", { ...rest, style: `width:${Number(a.width)}%;margin:${margin};float:${wrap};position:relative;left:${Number(a.x)}px;top:${Number(a.y)}px;z-index:${Number(a.layer)};transform:rotate(${Number(a.angle)}deg);${style}` }];
   },
 });
 
@@ -137,11 +175,13 @@ const bookmark = Node.create({
   renderHTML: ({ node }) => ["span", { "data-bookmark": "", name: node.attrs.name, id: "doc-" + node.attrs.name, title: node.attrs.name }, "⚑"],
 });
 const attachment = Node.create({
+  parseHTML:()=>[{tag:"a[download][href]",priority:110,getAttrs:el=>({data:el.getAttribute("href"),filename:el.getAttribute("download")})}],
   name: "attachment", group: "block", atom: true,
   addAttributes: () => ({ data: { default: "" }, filename: { default: "" } }),
   renderHTML: ({ node }) => ["a", { download: node.attrs.filename, href: node.attrs.data, class: "attachment" }, "📎 " + node.attrs.filename],
 });
 const movie = Node.create({
+  parseHTML:()=>[{tag:"video[src]"}],
   name: "video", group: "block", atom: true,
   addAttributes: () => ({ src: { default: "" } }),
   renderHTML: ({ node }) => ["video", { controls: "", preload: "none", src: node.attrs.src }],

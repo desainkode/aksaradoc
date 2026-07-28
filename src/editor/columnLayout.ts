@@ -89,11 +89,16 @@ export function columnLayout(editor:Editor,s:Settings,parts:ReturnType<typeof us
         decorations.push(Decoration.node(pos,pos+node.nodeSize,{class:"flow-split"}));
         const offsets:number[]=[];
         node.forEach((_,offset)=>offsets.push(pos+1+offset));
+        const priorBottom=new Map<number,number>();
         for(const part of fragments) {
           const table=node.type.name==="table";
           const rows=table?Array.from((part.el as HTMLTableElement).rows):Array.from(part.el.children);
+          // The first oversized row can share a group with the table header.
+          // Use presentation copies for those headers on continuation pages.
+          const continuation=part.piece?.from.some(n=>n>0);
+          const repeated=continuation?rows.length-1:part.repeat;
           rows.forEach((row,j)=>{
-            if(j<part.repeat) {
+            if(j<repeated) {
               if(j!==0) return;
               const box=rect(part,row);
               // Retain theme, banding and actual column widths on repeated headings.
@@ -103,7 +108,7 @@ export function columnLayout(editor:Editor,s:Settings,parts:ReturnType<typeof us
               copy.style.cssText+=";"+position(box);
               copy.dataset.partial="true";
               const group=copy.createTBody();
-              for(const original of rows.slice(0,part.repeat)){
+              for(const original of rows.slice(0,repeated)){
                 const clone=original.cloneNode(true) as HTMLTableRowElement;
                 for(const [k,cell] of Array.from(clone.cells).entries()){
                   cell.style.width=px(original.children[k].getBoundingClientRect().width);
@@ -117,15 +122,59 @@ export function columnLayout(editor:Editor,s:Settings,parts:ReturnType<typeof us
             const i=part.start+j-part.repeat;
             const child=node.child(i);
             if(!table) return place(offsets[i],child.nodeSize,rect(part,row));
+            const actual=Array.from(row.children).filter(el=>!el.hasAttribute("data-flow-blank"));
+            for(const blank of row.querySelectorAll<HTMLElement>(":scope > [data-flow-blank]")) {
+              const box=rect(part,blank);
+              const copy=blank.cloneNode(false) as HTMLElement;
+              copy.classList.add("flow-block","flow-copy");
+              copy.setAttribute("aria-hidden","true");
+              copy.style.cssText+=";"+position(box)+";height:"+px(box.height);
+              decorations.push(Decoration.widget(pos,()=>copy,{side:-1,key:"span-"+copy.outerHTML}));
+            }
             child.forEach((cell,offset,k)=>{
-              const box=rect(part,row.children[k]);
+              const box=rect(part,actual[k]);
               // Absolutely positioned cells no longer share collapsed borders.
-              const style=getComputedStyle(row.children[k]);
+              const style=getComputedStyle(actual[k]);
               const left=parseFloat(style.borderLeftWidth)/2,top=parseFloat(style.borderTopWidth)/2;
               box.x-=left;box.y-=top;
               box.width+=left+parseFloat(style.borderRightWidth)/2;
               box.height+=top+parseFloat(style.borderBottomWidth)/2;
-              place(offsets[i]+1+offset,cell.nodeSize,box,";height:"+px(box.height));
+              const cellPos=offsets[i]+1+offset;
+              if(part.piece && j===rows.length-1) {
+                const from=part.piece.from[k],to=part.piece.to[k];
+                const measured=actual[k];
+                const body=measured.firstElementChild;
+                const last=measured.lastElementChild;
+                if(!continuation) place(cellPos,cell.nodeSize,box,";height:auto;overflow:visible;background:transparent;border-color:transparent");
+                // Only the empty cell background repeats. Text stays editable in
+                // its single original ProseMirror node, with gaps as decorations.
+                const shell=measured.cloneNode(false) as HTMLElement;
+                shell.removeAttribute("id");
+                shell.classList.add("flow-block","flow-copy");
+                shell.setAttribute("aria-hidden","true");
+                shell.style.cssText+=";"+position(box)+";height:"+px(box.height)+";pointer-events:none";
+                decorations.push(Decoration.widget(pos,()=>shell,{side:-1,key:"cell-"+cellPos+"-"+shell.outerHTML}));
+                if(body && last && to>from) {
+                  const previous=priorBottom.get(cellPos);
+                  if(previous!=null) {
+                    const boundary=cell.resolve(from).depth===0;
+                    const gap=rect(part,body).y-previous;
+                    const next=boundary?cell.childAfter(from).node:null;
+                    const at=cellPos+1+from+(next?.isTextblock?1:0);
+                    decorations.push(Decoration.widget(at,()=>{
+                      const spacer=document.createElement(next&&!next.isTextblock?"div":"span");
+                      spacer.className="flow-stop";
+                      spacer.style.height=px(Math.max(0,gap));
+                      spacer.setAttribute("aria-hidden","true");
+                      return spacer;
+                    },{side:-1,marks:[],key:"cell-gap-"+at+"-"+gap}));
+                  }
+                  const tail=rect(part,last);
+                  priorBottom.set(cellPos,tail.y+tail.height);
+                }
+                return;
+              }
+              place(cellPos,cell.nodeSize,box,";height:"+px(box.height));
             });
           });
         }

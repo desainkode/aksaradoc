@@ -9,6 +9,7 @@ import { ReviewTab } from "./Review";
 import { Mailings } from "./Mailings";
 import { HeaderFooterTab } from "./tabs/HeaderFooterTab";
 import { TableDesignTab } from "./tabs/TableDesignTab";
+import { PictureFormatTab } from "./PictureTools";
 import { ShapeFormatTab } from "./tabs/ShapeFormatTab";
 import { TableLayoutTab } from "./tabs/TableLayoutTab";
 import { useParts } from "../runningParts";
@@ -60,6 +61,7 @@ export function RibbonToolbar({ id, activeTab, editor, mode, toggle, locked }: P
       {editor && <div hidden={activeTab!=="Mailings"}><Mailings editor={editor}/></div>}
       {activeTab === "Header & Footer" && <HeaderFooterTab />}
       {editor && activeTab==="Table Design" && <TableDesignTab editor={editor}/>}
+      {editor && activeTab==="Picture Format" && <PictureFormatTab editor={editor}/>}
       {editor && activeTab==="Shape Format" && <ShapeFormatTab editor={editor}/>}
       {editor && activeTab==="Table Layout" && <TableLayoutTab editor={editor}/>}
       {editor && <div hidden={activeTab !== "Home"}><HomeTab key={parts.editing} editor={editor} /></div>}

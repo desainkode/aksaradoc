@@ -6,6 +6,7 @@ import { EditorContent, type Editor } from "@tiptap/react";
 import { dimensions, useWorkspace } from "../workspace";
 import { SheetRulers } from "./Rulers";
 import { TableHandles } from "./TableHandles";
+import {PictureLayer} from "./PictureTools";
 import { InteractiveShapeLayer } from "./InteractiveShapeLayer";
 import { layoutTabs } from "../tabStops";
 import { flowPages, setSpacing } from "../pagination";
@@ -26,6 +27,52 @@ export function PageSheet({ editor }: {editor:Editor|null}) {
   const [reserve,setReserve]=useState({top:0,bottom:0});
   const sheet=useRef<HTMLDivElement>(null);
   const area=useRef<HTMLDivElement>(null);
+  // Precision trackpads send Ctrl+wheel, Safari also has gesture events.
+  const zoomState=useRef({zoom:s.zoom,update});
+  zoomState.current={zoom:s.zoom,update};
+  const anchor=useRef<{x:number;y:number;dx:number;dy:number}|null>(null);
+  useLayoutEffect(()=>{
+    const el=area.current!;
+    let start=0,level=s.zoom,last=0;
+    function set(value:number,event:MouseEvent){
+      if(!Number.isFinite(value))return;
+      level=Math.min(150,Math.max(50,value));
+      const {zoom,update}=zoomState.current;
+      const next=Math.round(level);
+      if(next===zoom||!sheet.current)return;
+      const rect=sheet.current.getBoundingClientRect();
+      anchor.current={x:event.clientX,y:event.clientY,dx:(event.clientX-rect.left)/zoom,dy:(event.clientY-rect.top)/zoom};
+      update({zoom:next,fit:""});
+    }
+    function wheel(e:WheelEvent){
+      if(!e.ctrlKey||e.defaultPrevented)return;
+      e.preventDefault();
+      if(start)return;
+      if(!last||e.timeStamp-last>200)level=zoomState.current.zoom;
+      last=e.timeStamp;
+      set(level*Math.exp(-e.deltaY*(e.deltaMode===0?0.01:0.1)),e);
+    }
+    function gesture(e:Event){
+      e.preventDefault();
+      if(e.type==="gesturestart")start=zoomState.current.zoom;
+      else if(e.type==="gestureend"){start=0;last=0}
+      else if(start)set(start*(e as Event & {scale:number}).scale,e as MouseEvent);
+    }
+    const events=["gesturestart","gesturechange","gestureend"];
+    el.addEventListener("wheel",wheel,{passive:false});
+    events.forEach(k=>el.addEventListener(k,gesture,{passive:false}));
+    return ()=>{
+      el.removeEventListener("wheel",wheel);
+      events.forEach(k=>el.removeEventListener(k,gesture));
+    };
+  },[]);
+  useLayoutEffect(()=>{
+    const a=anchor.current;
+    if(!a||!sheet.current)return;
+    anchor.current=null;
+    const rect=sheet.current.getBoundingClientRect();
+    area.current!.scrollBy(rect.left+a.dx*s.zoom-a.x,rect.top+a.dy*s.zoom-a.y);
+  },[s.zoom]);
   const [size,resize]=useState({width:0,height:0});
   const [measured,measure]=useState({height:0,pages:1});
   const paper=["Print Layout","Read Mode"].includes(s.mode);
@@ -63,7 +110,7 @@ export function PageSheet({ editor }: {editor:Editor|null}) {
       let pages=1;
       layoutTabs(body,scale);
       const pageHeight=h+gap;
-      const complex=paper && !side && (columns>1 || !!body.querySelector(":scope > table:not(.flow-copy),:scope > [data-toc-depth],[data-note-kind]"));
+      const complex=paper && !side && (columns>1 || !!body.querySelector(":scope > [style*='break-'],:scope > [style*='widows'],:scope > [style*='orphans'],:scope > table:not(.flow-copy),:scope > [data-toc-depth],[data-note-kind]"));
       if(surface.hasAttribute("data-flow")!==complex) {
         surface.toggleAttribute("data-flow",complex);
         setSpacing(editor,[]);
@@ -208,6 +255,7 @@ export function PageSheet({ editor }: {editor:Editor|null}) {
         } as React.CSSProperties}>
         <EditorContent className="body-host" editor={editor}/>
         {parts.active && <TableHandles editor={parts.active} scale={scale}/>}
+        {parts.active && <PictureLayer editor={parts.active} scale={scale}/>}
         {parts.active && <InteractiveShapeLayer editor={parts.active} scale={scale}/>}
         {editor && s.lines && (!editing || parts.showBody) && <LineNumbers editor={editor} surface={sheet} scale={scale}
           key={[s.mode,columns,s.columnStyle,s.columnGap,s.vertical,m.left,m.top,m.right,side].join("-")}/>}

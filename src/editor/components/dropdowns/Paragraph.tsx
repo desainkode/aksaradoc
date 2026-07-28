@@ -1,13 +1,19 @@
+import {useState} from "react";
+import {Spacing} from "./Spacing";
+import {ListGallery} from "./ListGallery";
 import type { Editor } from "@tiptap/react";
 import { AlignCenter, AlignJustify, AlignLeft, AlignRight, ArrowDownAZ, IndentDecrease, IndentIncrease,
-  List, ListOrdered, ListTree, PaintBucket, Pilcrow, Square, ListChevronsUpDown } from "lucide-react";
+  PaintBucket, Pilcrow, Square, ListChevronsUpDown } from "lucide-react";
+import {alignPicture,selectedPicture} from "../../pictures";
 import { paragraph, sortBlocks } from "../../formatting";
 import { centimeters } from "../../tabStops";
 import { Tool, Menu } from "./Controls";
 import { Palette } from "./Palette";
 
 export function Paragraph({ editor }: { editor: Editor }) {
+  const [spacing,show]=useState(false);
   const { $from } = editor.state.selection;
+  const picture=selectedPicture(editor);
   const attrs = $from.parent.attrs;
   const run = () => editor.chain().focus();
   function indent(increase: boolean) {
@@ -21,19 +27,9 @@ export function Paragraph({ editor }: { editor: Editor }) {
     }
   }
   return <div className="tool-stack">
+    {spacing&&<Spacing editor={editor} close={()=>show(false)}/>}
     <div className="tool-row">
-      <Tool label="Bullets" active={editor.isActive("bulletList")} onClick={() => run().toggleBulletList().run()}><List /></Tool>
-      <Tool label="Numbering" active={editor.isActive("orderedList")} onClick={() => run().toggleOrderedList().run()}><ListOrdered /></Tool>
-      <Menu label="Multilevel List" icon={<ListTree />}>
-        {["decimal", "lower-alpha", "lower-roman"].map((style,i) =>
-          <button type="button" key={style} onClick={() => {
-            const chain = run();
-            if (!editor.isActive("orderedList")) chain.toggleOrderedList();
-            chain.updateAttributes("orderedList", { "list-style-type": style }).run();
-          }}>{["1. 2. 3.", "a. b. c.", "i. ii. iii."][i]}</button>)}
-        <button type="button" onClick={() => indent(true)}>Increase Level</button>
-        <button type="button" onClick={() => indent(false)}>Decrease Level</button>
-      </Menu>
+      <ListGallery editor={editor} indent={indent}/>
       <Tool label="Decrease Indent" onClick={() => indent(false)}><IndentDecrease /></Tool>
       <Tool label="Increase Indent" onClick={() => indent(true)}><IndentIncrease /></Tool>
       <Menu label="Sort" icon={<ArrowDownAZ />}>
@@ -49,17 +45,18 @@ export function Paragraph({ editor }: { editor: Editor }) {
       {[AlignLeft,AlignCenter,AlignRight,AlignJustify].map((Icon,i) => {
         const align = ["left","center","right","justify"][i];
         return <Tool key={align} label={["Align Left","Align Center","Align Right","Justify"][i]}
-          active={(attrs["text-align"] || "left") === align}
-          onClick={() => paragraph(editor, { "text-align": align })}><Icon /></Tool>;
+          disabled={!!picture && i===3} active={(picture?.node.attrs.align || attrs["text-align"] || "left") === align}
+          onClick={() => picture?alignPicture(editor,align):paragraph(editor, { "text-align": align })}><Icon /></Tool>;
       })}
       <Menu label="Line & Paragraph Spacing" icon={<ListChevronsUpDown />}>
         {["1","1.15","1.5","2","2.5","3"].map(value =>
-          <button type="button" key={value} onClick={() => paragraph(editor, { "line-height": value })}>{value}</button>)}
+          <button type="button" key={value} onClick={() => paragraph(editor, { "line-height": value, lineRule:null })}>{value}</button>)}
+        <button type="button" onClick={()=>show(true)}>Line Spacing Options...</button>
         {["before","after"].map(side => {
           const prop = side === "before" ? "margin-top" : "margin-bottom";
-          const has = parseFloat(attrs[prop]) > 0;
+          const has = parseFloat(attrs[prop]??(side==="after"?"8":"0")) > 0;
           return <button type="button" key={side} onClick={() => paragraph(editor, { [prop]: has ? "0px" : "12pt" })}>
-            {has ? "Remove" : "Add"} space {side}
+            {has ? "Remove" : "Add"} space {side} paragraph
           </button>;
         })}
       </Menu>

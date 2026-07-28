@@ -58,7 +58,7 @@ export const FontStyle = Mark.create({
     "-webkit-box-reflect", "font-variant-numeric", "font-variant-ligatures", "font-feature-settings",
     "background-image", "background-clip", "-webkit-text-fill-color"),
   }),
-  parseHTML: () => [{ tag: "span[style]" }],
+  parseHTML: () => [{ tag: "span:not([data-ad-token]):not([data-bookmark]):not([data-stop]):not([field]):not([data-tab]):not([data-tab-space]):not([data-note-kind])",priority:30 }],
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
@@ -80,6 +80,24 @@ export const ParagraphFormat = Extension.create({
         renderHTML:a=>a.titleStyle?{"data-title-style":"true"}:{}},
       dropCap: { default:false, parseHTML: el=>el.hasAttribute("data-drop"), renderHTML: a=>a.dropCap?{"data-drop":"true"}:{} } } },
     { types: ["paragraph", "heading"], attributes: {...cssAttributes(...blockProps),
+      ...Object.fromEntries(["outline","contextual","keepNext","keepLines","widows","pageBefore","lineRule"].map(key=>{
+        const name="data-para-"+key.toLowerCase();
+        return [key,{default:null,parseHTML:(el:HTMLElement)=>el.getAttribute(name),
+          renderHTML:(a:Record<string,string>)=>a[key]?{[name]:a[key]}:{}}];
+      })),
+      "line-height":{
+        default:null,
+        parseHTML:el=>{
+          const min=el.getAttribute("data-min-line");
+          return min&&/^\d+(\.\d+)?pt$/.test(min)?min:el.style.lineHeight||null;
+        },
+        renderHTML:a=>{
+          const v=a["line-height"];
+          if(!v)return {};
+          return a.lineRule==="atLeast"&&/^\d+(\.\d+)?pt$/.test(v)
+            ?{"data-min-line":v,style:"line-height:max(1.2em,"+v+")"}:{style:"line-height:"+v};
+        },
+      },
       tabStops:{default:null,parseHTML:el=>el.dataset.tabStops || null,
         renderHTML:a=>a.tabStops?{"data-tab-stops":a.tabStops}:{}},
     } },
@@ -92,7 +110,7 @@ export const ParagraphFormat = Extension.create({
           style: "--underline-ink:" + (attrs["text-decoration-color"] || "currentColor") } : {},
       },
     } },
-    { types: ["orderedList"], attributes: cssAttributes("list-style-type") },
+    { types: ["orderedList","bulletList"], attributes: {...cssAttributes("list-style-type"),listPattern:{default:null,parseHTML:el=>el.dataset.pattern||null,renderHTML:a=>a.listPattern?{"data-pattern":a.listPattern}:{}}} },
   ],
 });
 

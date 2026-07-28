@@ -10,7 +10,7 @@ export function tablePlan(table:DocNode) {
       through=Math.max(through,i+Number(cell.attrs.rowspan||1));
       heading &&= cell.type.name==="tableHeader";
     });
-    if(heading && headers===i) headers++;
+    if((heading||row.attrs.section==="thead") && headers===i) headers++;
     if(through<=i+1 || i+1===table.childCount) ends.push(i+1);
   });
   if(table.attrs.repeatRows!=null) headers=Number(table.attrs.repeatRows);
@@ -20,7 +20,8 @@ export function tablePlan(table:DocNode) {
 
 export function tableSlice(table:DocNode,start:number,end:number,repeat:number) {
   const rows=table.content.content.slice(start,end);
-  return table.copy(Fragment.fromArray(start && repeat ? table.content.content.slice(0,repeat).concat(rows):rows));
+  const content=Fragment.fromArray(start && repeat ? table.content.content.slice(0,repeat).concat(rows):rows);
+  return start&&table.attrs.caption?table.type.create({...table.attrs,caption:null},content):table.copy(content);
 }
 
 // Find the last legal boundary that fits without rendering half the remaining

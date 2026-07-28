@@ -1,3 +1,8 @@
+import type {Integration} from "../../types/integration";
+import {alignPicture,selectedPicture} from "./pictures";
+import {hidden,useControl,Controls,IntegrationUI} from "./control";
+import {extend} from "./extensions";
+import {serialize} from "./fidelity";
 import { OutlineFilters } from "./components/OutlineFilters";
 import { FontStyle, Scripts, ParagraphFormat, PastePreference } from "./formatting";
 import { RunningParts, useRunningParts } from "./runningParts";
@@ -7,7 +12,7 @@ import { TableTools, useTableState } from "./tableTools";
 import { useEditorState } from "@tiptap/react";
 import { isInTable } from "@tiptap/pm/tables";
 import { DocumentActions } from "./components/DocumentActions";
-import { createDocument, useEditor, type JSONContent } from "@tiptap/react";
+import { useEditor, type JSONContent } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
 import { TitleBar } from "./components/TitleBar";
 import { TabBar, type Tab } from "./components/TabBar";
@@ -33,7 +38,7 @@ export interface AksaraDocContent {
   html:string;
   json:JSONContent;
 }
-export interface AksaraDocProps {
+export interface AksaraDocProps extends Integration {
   value?:string | JSONContent;
   defaultContent?:string | JSONContent;
   documentTitle?:string;
@@ -46,7 +51,7 @@ export interface AksaraDocProps {
   autoSaveKey?: string;
   height?: string | number;
   onChange?: (content:AksaraDocContent) => void;
-  onSave?: (content:AksaraDocContent) => void;
+  onSave?: (content:AksaraDocContent & {json:import("../../types").SavedDocument}) => void;
 }
 
 export function AksaraDoc(props:AksaraDocProps = {}) {
@@ -59,31 +64,35 @@ export function AksaraDoc(props:AksaraDocProps = {}) {
   return <DocumentSession key={session.id} {...props} file={session.file} replace={replace}/>;
 }
 
-function DocumentSession({value,defaultContent,documentTitle,onTitleChange,readOnly=false,className,style,
-  initialContent,initialTitle,height,onChange,onSave,file,replace,autoSaveKey}:
+function DocumentSession(props:
   AksaraDocProps & {file?:OpenDocument;replace:(file:OpenDocument)=>void}) {
+  const {value,defaultContent,documentTitle,onTitleChange,className,style,initialContent,initialTitle,height,onChange,onSave,file,replace,autoSaveKey}=props;
+  const [editable,setEditable]=useState(true);
+  const readOnly=!!props.readOnly||!editable;
   const id = useId();
   const {shell,mode,tab,activate,toggle,setTab}=useRibbon();
   const tools=useTableState();
   const workspace = useSettings(file?.title ?? documentTitle ?? initialTitle,file?.settings,readOnly,onTitleChange);
+  if(props.features?.ruler===false)workspace.settings={...workspace.settings,ruler:false};
   const { settings: s } = workspace;
   const previousTitle=useRef(documentTitle);
   useLayoutEffect(()=>{
     if(documentTitle!==undefined && previousTitle.current!==documentTitle) workspace.syncTitle(documentTitle);
     previousTitle.current=documentTitle;
   },[documentTitle]);
+  const control=useControl(props,workspace,setEditable,replace);
   const editor = useEditor({
     immediatelyRender:false,
     injectCSS:false,
     editable:!readOnly,
     content:file?.body ?? value ?? defaultContent ?? initialContent,
     onCreate:({editor})=>{
-      if(file) onChange?.({html:editor.getHTML(),json:editor.getJSON()});
+      if(file) onChange?.({html:serialize(editor.state.doc),json:editor.getJSON()});
     },
     onUpdate:({editor,transaction})=>{
-      if(!transaction.getMeta("externalValue")) onChange?.({html:editor.getHTML(),json:editor.getJSON()});
+      if(!transaction.getMeta("externalValue")) onChange?.({html:serialize(editor.state.doc),json:editor.getJSON()});
     },
-    extensions: [StarterKit.configure({link:{openOnClick:false}}), ...documentNodes, FontStyle, ...Scripts, ParagraphFormat, PastePreference, Pagination, Spelling, SearchExtension, ReviewExtension],
+    extensions: extend([StarterKit.configure({trailingNode:false,link:{openOnClick:false}}), ...documentNodes, FontStyle, ...Scripts, ParagraphFormat, PastePreference, Pagination, Spelling, SearchExtension, ReviewExtension],control.options),
     editorProps: {
       handleClick(view, _pos, event) {
         const marker=(event.target as HTMLElement).closest<HTMLElement>("[data-note-pos]");
@@ -124,31 +133,37 @@ function DocumentSession({value,defaultContent,documentTitle,onTitleChange,readO
   useLayoutEffect(()=>{
     if(!editor || editor.isDestroyed || lastValue.current===value) return;
     lastValue.current=value;
-    if(value===undefined || (typeof value==="string" && editor.getHTML()===value)) return;
-    const next=createDocument(value,editor.schema);
-    if(next.eq(editor.state.doc)) return;
-    const tr=editor.state.tr.replaceWith(0,editor.state.doc.content.size,next.content);
-    tr.setDocAttribute("reviewBase",next.attrs.reviewBase??null);
-    editor.view.dispatch(tr.setMeta("externalValue",true).setMeta("addToHistory",false));
+    if(value!==undefined) control.sync(editor,value);
   },[editor,value]);
-  const parts = useRunningParts(editor,workspace,activate,file);
+  const parts = useRunningParts(editor,workspace,activate,control.options,file);
+  control.parts.current=parts;
   const table=!!useEditorState({editor:parts.active,selector:({editor})=>!!editor && isInTable(editor.state)});
   const shape=!!useEditorState({editor:parts.active,selector:({editor})=>{
     const sel=editor?.state.selection;
     return sel instanceof NodeSelection && sel.node.type.name==="shape";
   }});
-  const activeTab=(!table && tab.startsWith("Table ")) || (!shape && tab==="Shape Format")?"Home":tab;
+  const picturePos=useEditorState({editor:parts.active,selector:({editor})=>editor?selectedPicture(editor)?.from??null:null});
+  const picture=picturePos!=null && !readOnly && s.mode!=="Read Mode" && !hidden(control.options,"Picture Format");
+  useLayoutEffect(()=>{if(picture) setTab("Picture Format");},[picture,picturePos,parts.active]);
+  const activeTab=(!picture && tab==="Picture Format") || (!table && tab.startsWith("Table ")) || (!shape && tab==="Shape Format")?"Home":tab;
   useLayoutEffect(()=>{if(shape && !readOnly && s.mode!=="Read Mode") setTab("Shape Format");},[shape]);
   useLayoutEffect(()=>{
     if(!table || readOnly || s.mode==="Read Mode") tools.setMode("");
     if(activeTab!==tab) setTab("Home");
-  },[table,tab,readOnly,s.mode,shape]);
-  return <TableTools.Provider value={tools}><Workspace.Provider value={workspace}><RunningParts.Provider value={parts}>
+  },[table,tab,readOnly,s.mode,shape,picture]);
+  return <Controls.Provider value={control}><TableTools.Provider value={tools}><Workspace.Provider value={workspace}><RunningParts.Provider value={parts}>
     <DocumentActions id={id} onSave={onSave} replace={replace} autoSaveKey={readOnly?undefined:autoSaveKey}
       offerRecovery={!file} className={className} style={{height,...style}}>
-    <div ref={shell} className="aksara-shell" data-context={shape || table || parts.editing!=="body"} data-table-grid={tools.grid} onKeyDownCapture={event=>{
+    <div ref={shell} className="aksara-shell" data-context={picture || shape || table || parts.editing!=="body"} data-table-grid={tools.grid} onKeyDownCapture={event=>{
       const target=event.target as HTMLElement;
       const key=event.key.toLowerCase();
+      if(picture && parts.active && (event.ctrlKey||event.metaKey) && !event.altKey && !event.shiftKey &&
+          target.closest(".ProseMirror") && ["l","e","r"].includes(key)) {
+        event.preventDefault();
+        event.stopPropagation();
+        alignPicture(parts.active,key==="l"?"left":key==="r"?"right":"center");
+        return;
+      }
       if(key==="escape" && tools.mode) tools.setMode("");
       if((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && (key==="f" || key==="h") &&
         !target.closest("dialog,[popover]") && parts.active) {
@@ -180,7 +195,8 @@ function DocumentSession({value,defaultContent,documentTitle,onTitleChange,readO
     } as React.CSSProperties}>
       <OutlineFilters id={id} />
       <TitleBar />
-      <TabBar id={id} table={table} shape={shape} activeTab={activeTab} onChange={activate} expanded={mode!=="collapsed"}/>
+      <IntegrationUI/>
+      <TabBar id={id} table={table} picture={picture} shape={shape} activeTab={activeTab} onChange={activate} expanded={mode!=="collapsed"}/>
       <RibbonToolbar id={id} activeTab={activeTab} editor={parts.active} mode={mode} toggle={toggle}
         locked={(readOnly || s.mode==="Read Mode") && activeTab!=="View" && activeTab!=="File"}/>
       <div className="flex flex-1 min-h-0">
@@ -194,10 +210,10 @@ function DocumentSession({value,defaultContent,documentTitle,onTitleChange,readO
           {s.split && editor && <Preview editor={editor}/>}
         </div>
       </div>
-      <StatusBar editor={editor} />
+      {props.features?.statusBar!==false&&<StatusBar editor={editor} />}
     </div>
     </DocumentActions>
-  </RunningParts.Provider></Workspace.Provider></TableTools.Provider>;
+  </RunningParts.Provider></Workspace.Provider></TableTools.Provider></Controls.Provider>;
 };
 
 

@@ -1,28 +1,32 @@
+import {hidden,useControls} from "../control";
 import { useParts } from "../runningParts";
 import { useLayoutEffect, useRef } from "react";
 import { Menu } from "./dropdowns/Controls";
 const mainTabs = ["File", "Home", "Insert", "Layout", "View"] as const;
 const extras=["Review","Mailings"] as const;
-export type Tab = typeof mainTabs[number] | typeof extras[number] | "Header & Footer" | "Table Design" | "Table Layout" | "Shape Format";
+export type Tab = typeof mainTabs[number] | typeof extras[number] | "Header & Footer" | "Table Design" | "Table Layout" | "Shape Format" | "Picture Format";
 export const tabId=(id:string,tab:Tab)=>id+"-"+tab.replaceAll(" ","-");
 
 interface Props {
   table?:boolean;
   shape?:boolean;
+  picture?:boolean;
   id: string;
   activeTab: Tab;
   expanded: boolean;
   onChange: (tab: Tab) => void;
 }
 
-export function TabBar({ id, activeTab, onChange, expanded, table, shape }: Props) {
+export function TabBar({ id, activeTab, onChange, expanded, table, shape, picture }: Props) {
   const {editing}=useParts();
-  const tabs:Tab[]=[...mainTabs];
-  if(table) tabs.push("Table Design","Table Layout");
+  const {options}=useControls();
+  const tabs:Tab[]=mainTabs.filter(t=>!hidden(options,t));
+  if(table&&!hidden(options,"Table Layout")) tabs.push("Table Design","Table Layout");
   if(editing!=="body") tabs.push("Header & Footer");
-  if(shape) tabs.push("Shape Format");
+  if(shape&&!hidden(options,"Shape Format")) tabs.push("Shape Format");
+  if(picture&&!hidden(options,"Picture Format")) tabs.push("Picture Format");
   const extra=extras.find(name=>name===activeTab);
-  const searchable=[...tabs,...extras];
+  const searchable=[...tabs,...extras].filter(t=>!hidden(options,t));
   const list=useRef<HTMLDivElement>(null);
   useLayoutEffect(()=>{
     const el=list.current!;
@@ -45,7 +49,7 @@ export function TabBar({ id, activeTab, onChange, expanded, table, shape }: Prop
         <button key={tab} type="button" role="tab" aria-label={tab} id={tabId(id,tab)}
           aria-controls={id + "-panel"} aria-selected={tab === activeTab} aria-expanded={expanded && tab===activeTab}
           tabIndex={tab === activeTab || (extra && tab==="Home") ? 0 : -1}
-          data-context={tab==="Header & Footer" || tab.startsWith("Table ") || tab==="Shape Format"}
+          data-context={tab==="Header & Footer" || tab.startsWith("Table ") || tab==="Shape Format" || tab==="Picture Format"}
           className="px-4 whitespace-nowrap text-sm text-white hover:bg-primary-hover aria-expanded:bg-ribbon aria-expanded:text-primary"
           onClick={() => onChange(tab)}
           onKeyDown={event => {
@@ -60,12 +64,13 @@ export function TabBar({ id, activeTab, onChange, expanded, table, shape }: Prop
             document.getElementById(tabId(id,tabs[next]))?.focus();
           }}
         >{tab==="Header & Footer" && <small>Header & Footer Tools</small>}
+        {tab==="Picture Format" && <small>Picture Tools</small>}
         {tab==="Shape Format" && <small>Drawing Tools</small>}
         {tab.startsWith("Table ") && <small>{tab==="Table Design"?"Table Tools":"\u00a0"}</small>}{tab}</button>
       ))}
       </div>
       <Menu label="More" icon={extra||"More"}>
-        {extras.map(name=><button key={name} id={tabId(id,name)} type="button" aria-label={name}
+        {extras.filter(t=>!hidden(options,t)).map(name=><button key={name} id={tabId(id,name)} type="button" aria-label={name}
           aria-pressed={activeTab===name} onClick={()=>onChange(name)}>{name}</button>)}
       </Menu>
       <input

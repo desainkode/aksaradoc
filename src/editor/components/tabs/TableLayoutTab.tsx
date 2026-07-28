@@ -23,7 +23,15 @@ export function TableLayoutTab({editor:e}:{editor:Editor}){
   const [dialog,open]=useState("");
   if(!isInTable(e.state)) return null;
   const r=sizes(e,settings.zoom/100);
-  const run=(cmd:Command)=>cmd(e.state,e.view.dispatch);
+  const run=(cmd:Command)=>cmd(e.state,tr=>{
+    if(r.table.attrs.columns&&[addColumnBefore,addColumnAfter,deleteColumn].includes(cmd)){
+      const cols:string[]=JSON.parse(r.table.attrs.columns);
+      if(cmd===deleteColumn)cols.splice(r.left,r.right-r.left);
+      else cols.splice(cmd===addColumnBefore?r.left:r.right,0,"");
+      tr.setNodeAttribute(r.tableStart-1,"columns",JSON.stringify(cols));
+    }
+    e.view.dispatch(tr);
+  });
   const button=(label:string,action:()=>void=()=>open(label),disabled=false)=>
     <Tool label={label} disabled={disabled} onClick={action}>{label}</Tool>;
   const merged=new Set(r.map.map).size!==r.map.map.length;

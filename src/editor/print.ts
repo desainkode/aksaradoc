@@ -1,6 +1,7 @@
 import { DOMSerializer, Fragment, type Node as DocNode } from "@tiptap/pm/model";
 import { dimensions, type Settings } from "./workspace";
 import type { useRunningParts } from "./runningParts";
+import { spanRows, splitTextRow, type RowPiece } from "./rowFlow";
 import { nextSlot, tablePlan, tableSlice, textCut, lastFittingRow } from "./flow";
 import { layoutTabs } from "./tabStops";
 import { contentsRows } from "./contents";
@@ -18,7 +19,7 @@ function element(parent: HTMLElement, className: string) {
 }
 
 // Render at physical size, independently of editor zoom, selection and view mode.
-export type Placement={el:HTMLElement;pos:number;start:number;end:number;repeat:number;page:number};
+export type Placement={el:HTMLElement;pos:number;start:number;end:number;repeat:number;page:number;piece?:RowPiece};
 export function paginate(root: HTMLElement, s: Settings, parts: Parts, placements?:Placement[]) {
   root.replaceChildren();
   if (!parts.body) return { pages:0, oversized:false, starts:[] as number[] };
@@ -121,6 +122,10 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
     const el=serializer.serializeNode(node) as HTMLElement;
     if(node.isTextblock && !node.content.size) el.append(document.createElement("br"));
     for(const empty of el.querySelectorAll("p:empty")) empty.append(document.createElement("br"));
+    if(el.localName==="img"){
+      el.style.maxHeight=Math.max(1,box.clientHeight-2)+"px";
+      el.style.objectFit="contain";
+    }
     box.appendChild(el);
     layoutTabs(el);
     return el;
@@ -141,7 +146,7 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
   function flow(original:DocNode,pos:number) {
     let start=0;
     let offset=0;
-    function record(el:HTMLElement,end:number,repeat=0) {
+    function record(el:HTMLElement,end:number,repeat=0,piece?:RowPiece) {
       reserveNotes();
       if(original.type.name==="heading" && !start) headingPages.set(pos,count);
       if(hasContents && !original.isTextblock && original.childCount) {
@@ -155,7 +160,7 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
           offset+=child.nodeSize;
         }
       }
-      placements?.push({el,pos,start,end,repeat,page:count});
+      placements?.push({el,pos,start,end,repeat,page:count,piece});
       start=end;
     }
     if(original.type.name==="tableOfContents") {
@@ -174,9 +179,13 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
     }
     if(original.type.name==="table") {
       const {headers,ends}=tablePlan(original);
-      let index=0;
+      if(/break-inside:\s*avoid/i.test(String(original.attrs.extraStyle))&&columns[col].childElementCount){
+        const probe=place(original),ok=fits();probe.remove();if(!ok)advance();
+      }
+      let index=0, sameColumn=false;
       while(index<ends.length) {
-        let repeat=start?headers:0;
+        let repeat=start && !sameColumn?headers:0;
+        sameColumn=false;
         function placeRows(end:number){
           const el=place(tableSlice(original,start,end,repeat)) as HTMLTableElement;
           if(start && !repeat) el.dataset.continued="true";
@@ -197,6 +206,72 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
         let lo=lastFittingRow(ends,index,test);
         if(lo<index) {
           if(col || columns[col].childElementCount) {advance();continue;}
+          const end=ends[index],bodyStart=start||headers;
+          if(end>bodyStart+1) {
+            const windowRows=spanRows(original,bodyStart,end);
+            const limits=Array.from({length:end-bodyStart},(_,i)=>bodyStart+i+1);
+            const heading=original.content.content.slice(0,headers);
+            const showWindow=(from:number,to:number)=>{
+              const blanks:number[]=[];
+              const rows=heading.concat(windowRows(from,to,blanks));
+              const attrs=from===headers?original.attrs:{...original.attrs,caption:null};
+              const el=place(original.type.create(attrs,rows)) as HTMLTableElement;
+              if(placements) for(const k of blanks) el.rows[headers].cells[k].dataset.flowBlank="true";
+              return el;
+            };
+            // Plan before committing any placement so an indivisible cell can
+            // fall back to the existing overflow warning without copying rows.
+            const boundaries:number[]=[];
+            let from=bodyStart;
+            while(from<end) {
+              const best=lastFittingRow(limits,from-bodyStart,to=>{
+                const el=showWindow(from,to),ok=fits();
+                el.remove();
+                return ok;
+              });
+              if(best<from-bodyStart) break;
+              from=limits[best];
+              boundaries.push(from);
+            }
+            if(from===end) {
+              for(const [i,to] of boundaries.entries()) {
+                if(i) advance();
+                const el=showWindow(start||headers,to);
+                if(to<original.childCount) el.dataset.partial="true";
+                if(!fits()) oversized=true;
+                record(el,to,start?headers:0);
+              }
+              index++;
+              sameColumn=true;
+              continue;
+            }
+          }
+          if(end===bodyStart+1) {
+            const group=tableSlice(original,start,end,repeat);
+            function show(row:DocNode,first:boolean) {
+              const rows=group.content.content.slice(0,-1).concat(row);
+              const attrs=first?group.attrs:{...group.attrs,caption:null};
+              return place(group.type.create(attrs,rows));
+            }
+            const pieces=splitTextRow(original.child(bodyStart),(row,first)=>{
+              const probe=show(row,first),ok=fits();
+              probe.remove();
+              return ok;
+            });
+            if(pieces?.length) {
+              for(const [i,piece] of pieces.entries()) {
+                if(i) advance();
+                const el=show(piece.row,!i);
+                if(!fits()) oversized=true;
+                if(i+1<pieces.length || end<original.childCount) el.dataset.partial="true";
+                if(i+1===pieces.length) record(el,end,repeat,piece);
+                else placements?.push({el,pos,start,end,repeat,page:count,piece});
+              }
+              index++;
+              sameColumn=true;
+              continue;
+            }
+          }
           // A tall row must not hide every row that follows it.
           repeat=0;
           lo=index;
@@ -214,6 +289,7 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
       if(fits()) return record(el,start+(node.isTextblock?node.content.size:node.childCount));
       el.remove();
       const canSplit=node.isTextblock || ["orderedList","bulletList"].includes(node.type.name);
+      if((node.attrs.keepLines==="1"||/break-inside:\s*avoid/i.test(String(node.attrs.extraStyle)))&&columns[col].childElementCount){advance();continue}
       const length=node.isTextblock?node.content.size:node.childCount;
       let low=0,high=canSplit?length-1:0;
       while(low<high) {
@@ -224,6 +300,29 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
       }
       if(low && node.isTextblock) {
         low=textCut(node,low);
+      }
+      // Use measured line boxes only when the author specifies widow/orphan constraints.
+      if(low&&node.isTextblock&&(node.attrs.widows==="1"||/widows|orphans/.test(String(node.attrs.extraStyle)))){
+        const probe=place(node),range=document.createRange();
+        range.selectNodeContents(probe);
+        const lines=Array.from(new Set(Array.from(range.getClientRects(),r=>Math.round(r.top))));
+        const orphan=Math.min(100,parseInt(probe.style.orphans)||(node.attrs.widows==="1"?2:1));
+        const widow=Math.min(100,parseInt(probe.style.widows)||(node.attrs.widows==="1"?2:1));
+        probe.remove();
+        if(lines.length){
+          const lineCount=(n:number)=>{
+            const el=place(fragment(node,0,n));range.selectNodeContents(el);
+            const count=new Set(Array.from(range.getClientRects(),r=>Math.round(r.top))).size;
+            el.remove();return count;
+          };
+          let min=0,max=low;
+          while(min<max){
+            const mid=Math.ceil((min+max)/2);
+            if(lineCount(mid)<=lines.length-widow)min=mid;else max=mid-1;
+          }
+          if(min&&lineCount(min)>=orphan)low=textCut(node,min);
+          else if(columns[col].childElementCount)low=0;
+        }
       }
       if(low>0) {
         record(place(fragment(node,0,low)),start+low);
@@ -237,8 +336,20 @@ export function paginate(root: HTMLElement, s: Settings, parts: Parts, placement
     }
   }
   newPage();
-  doc.forEach((node,pos)=>{
-    if(node.type.name!=="pageBreak") return flow(node,pos);
+  let pageAfter=false;
+  doc.forEach((node,pos,index)=>{
+    if(node.type.name!=="pageBreak"){
+      const style=String(node.attrs.extraStyle??"");
+      if((pageAfter||node.attrs.pageBefore==="1"||/break-before:\s*(always|page)/i.test(style))&&columns[col].childElementCount)advance("Page");
+      const next=doc.maybeChild(index+1);
+      if(next?.isTextblock&&(node.attrs.keepNext==="1"||/break-after:\s*avoid/i.test(style))&&columns[col].childElementCount){
+        const first=place(node),second=place(next.cut(0,Math.min(1,next.content.size)));
+        const ok=fits();first.remove();second.remove();if(!ok)advance();
+      }
+      pageAfter=/break-after:\s*(always|page)/i.test(style);
+      return flow(node,pos);
+    }
+    pageAfter=false;
     const kind=node.attrs.kind;
     placements?.push({el:columns[col],pos,start:0,end:0,repeat:0,page:count});
     advance(kind);

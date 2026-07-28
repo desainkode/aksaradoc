@@ -9,6 +9,7 @@ import { useWorkspace, validSize, papers, type Settings } from "../../workspace"
 import { PageSetup, sections } from "../PageSetup";
 import { insertBreak } from "../../documentNodes";
 import { centimeters } from "../../tabStops";
+import {patchPicture} from "../../pictures";
 import { selectedShape,patchShape } from "../../shapes";
 import { wraps } from "./ShapeFormatTab";
 
@@ -39,14 +40,7 @@ export function LayoutTab({editor}:{editor:Editor}) {
   const active=!!shape || editor.isActive("picture");
   function arrange(patch:Record<string,unknown>) {
     if(shape) return patchShape(editor,patch);
-    const {doc,tr,selection}=editor.state;
-    doc.descendants((node,pos)=>{
-      if(node.type.name!=="picture") return;
-      if(pos===selection.from || (pic.groupId && node.attrs.groupId===pic.groupId))
-        tr.setNodeMarkup(pos,undefined,{...node.attrs,...patch});
-    });
-    if(editor.state.selection instanceof NodeSelection) tr.setSelection(NodeSelection.create(tr.doc,editor.state.selection.from));
-    editor.view.dispatch(tr);
+    patchPicture(editor,patch);
   }
   return <div className="doc-tools">
     <Group label="Page Setup">
@@ -100,8 +94,8 @@ export function LayoutTab({editor}:{editor:Editor}) {
         {!active ? <p>Select a picture or shape first.</p> : <>
           <h4>Position</h4>
           {(["x","y"] as const).map(key=><label key={key}>{key.toUpperCase()} ({shape?"cm":"px"})<input type="number" step={shape ? .01 : 1} value={pic[key]} onChange={e=>arrange({[key]:Number(e.target.value)})}/></label>)}
-          {!shape && <label>Width %<input type="range" min="5" max="100" value={picture.width} onChange={e=>arrange({width:Number(e.target.value)})}/></label>}
-          <h4>Align</h4><Choices values={["Left","Center","Right"]} choose={v=>arrange(shape?{position:v,x:0}:{align:v.toLowerCase(),wrap:"none"})}/>
+          {!shape && <label>Width %<input type="range" min="1" max="100" value={picture.width} onChange={e=>arrange({width:Number(e.target.value)})}/></label>}
+          <h4>Align</h4><Choices values={["Left","Center","Right"]} choose={v=>arrange(shape?{position:v,x:0}:{align:v.toLowerCase(),wrap:"none",x:0})}/>
           <h4>Wrap Text</h4><Choices values={shape?wraps:["None","Float left","Float right"]} choose={v=>arrange({wrap:shape?v:v.split(" ").pop()!.toLowerCase()})}/>
           <button type="button" onClick={()=>arrange({layer:Number(pic.layer)+1})}>Bring Forward</button>
           <button type="button" onClick={()=>arrange({layer:Math.max(0,Number(pic.layer)-1)})}>Send Backward</button>

@@ -1,3 +1,4 @@
+import {useControls} from "../control";
 import { type Editor, useEditorState } from "@tiptap/react";
 import { Minus, Plus } from "lucide-react";
 import { useParts } from "../runningParts";
@@ -11,6 +12,7 @@ export function StatusBar({ editor }: { editor: Editor | null }) {
   const { settings: s,update } = useWorkspace();
   const parts=useParts();
   const {drafts}=useActions();
+  const {options}=useControls();
   const zoom=s.zoom;
   const revisions=useEditorState({editor,selector:({editor})=>{
     const review=editor && reviewKey.getState(editor.state);
@@ -33,7 +35,7 @@ export function StatusBar({ editor }: { editor: Editor | null }) {
         Track On ({revisions})
       </button>}
       {drafts && <span role="status" title="Drafts stay in this browser">{drafts.state}</span>}
-      <button type="button" className="hidden sm:inline hover:text-primary" aria-pressed={s.pane==="spelling"}
+      <button type="button" className="hidden sm:inline hover:text-primary" style={{display:options.features?.spelling===false?"none":undefined}} aria-pressed={s.pane==="spelling"}
         onClick={()=>update({pane:s.pane==="spelling"?"":"spelling"})}>
         Ejaan {count==null?"nonaktif":"("+count+")"}
       </button>

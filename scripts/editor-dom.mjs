@@ -5,9 +5,9 @@ const {window}=new JSDOM('<!doctype html><body><button id="host">Host</button><d
 const {document}=window;
 const errors=[];
 window.addEventListener("error",e=>errors.push(e.error));
-for(const key of ["document","Node","Element","HTMLElement","DOMParser","MutationObserver","getComputedStyle","requestAnimationFrame","cancelAnimationFrame","NodeFilter","FormData"])
+for(const key of ["document","Node","Element","HTMLElement","HTMLImageElement","DOMParser","MutationObserver","getComputedStyle","requestAnimationFrame","cancelAnimationFrame","NodeFilter","FormData"])
   globalThis[key]=window[key];
-Object.assign(globalThis,{window,IS_REACT_ACT_ENVIRONMENT:true,ResizeObserver:class {observe(){} disconnect(){}}});
+Object.assign(globalThis,{window,IS_REACT_ACT_ENVIRONMENT:true,ResizeObserver:class {observe(){} unobserve(){} disconnect(){}}});
 Object.defineProperty(document,"fonts",{value:Object.assign(new window.EventTarget(),{ready:Promise.resolve()})});
 window.HTMLElement.prototype.scrollIntoView=()=>{};
 window.HTMLElement.prototype.scrollBy=()=>{};
