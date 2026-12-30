@@ -1,0 +1,95 @@
+{
+  "name": "@desainkode/aksaradoc",
+  "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/desainkode/aksaradoc.git"
+  },
+  "homepage": "https://github.com/desainkode/aksaradoc#readme",
+  "bugs": {
+    "url": "https://github.com/desainkode/aksaradoc/issues"
+  },
+  "description": "Rich text document editor with a ribbon, paper layouts and printable headers and footers.",
+  "type": "module",
+  "main": "./dist/lib/aksaradoc.cjs",
+  "module": "./dist/lib/aksaradoc.js",
+  "types": "./types/index.d.ts",
+  "style": "./dist/lib/aksaradoc.css",
+  "exports": {
+    ".": {
+      "types": "./types/index.d.ts",
+      "import": "./dist/lib/aksaradoc.js",
+      "require": "./dist/lib/aksaradoc.cjs"
+    },
+    "./style.css": "./dist/lib/aksaradoc.css",
+    "./standalone.js": "./dist/browser/aksaradoc.global.js",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist/lib",
+    "dist/browser",
+    "types"
+  ],
+  "sideEffects": [
+    "**/*.css",
+    "**/*.global.js"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "preview": "vite preview",
+    "build:demo": "vite build",
+    "build:lib": "vite build --mode library && vite build --mode standalone",
+    "build": "npm run build:demo && npm run build:lib",
+    "prepack": "npm run build:lib",
+    "test:pagination": "node --experimental-strip-types --test scripts/pagination.test.mjs",
+    "test:files": "node --experimental-strip-types --test scripts/files.test.mjs",
+    "test:spelling": "node --experimental-strip-types --test scripts/spelling.test.mjs",
+    "test:search": "node --experimental-strip-types --test scripts/search.test.mjs",
+    "test:review": "node --experimental-strip-types --test scripts/review.test.mjs",
+    "test:contents": "node --experimental-strip-types --test scripts/contents.test.mjs",
+    "test:merge": "node --experimental-strip-types --test scripts/merge.test.mjs",
+    "test:templates": "node --experimental-strip-types --test scripts/templates.test.mjs",
+    "typecheck": "tsc --noEmit",
+    "benchmark": "node --experimental-strip-types scripts/benchmark.mjs",
+    "test:performance": "node --experimental-strip-types --test scripts/performance.test.mjs",
+    "test:unit": "npm run test:pagination && npm run test:files && npm run test:spelling && npm run test:search && npm run test:review && npm run test:contents && npm run test:merge && npm run test:templates && npm run test:performance",
+    "test:phase-a": "node --test scripts/phase-a.test.mjs",
+    "test:phase-b": "node --test scripts/phase-b.test.mjs",
+    "test:phase-c": "node --test scripts/phase-c.test.mjs",
+    "test:phase-d": "node --test scripts/phase-d.test.mjs",
+    "test:spec": "node --test scripts/spec.test.mjs",
+    "test": "npm run typecheck && npm run test:unit && npm run build && npm run test:phase-a && npm run test:phase-b && npm run test:phase-c && npm run test:phase-d && npm run test:spec && node scripts/standalone-test.mjs && node scripts/package-test.mjs",
+    "release:local": "npm test && node scripts/release.mjs"
+  },
+  "peerDependencies": {
+    "lucide-react": "^1.96.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/react": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
+    "@types/papaparse": "^5.5.3",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@xmldom/xmldom": "^0.9.12",
+    "autoprefixer": "^10.7.1",
+    "docx": "^9.22.0",
+    "fflate": "^0.8.4",
+    "jsdom": "^31.3.0",
+    "lucide-react": "^1.96.0",
+    "papaparse": "^5.7.2",
+    "postcss": "^8.5.35",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ssf": "^0.11.2",
+    "tailwindcss": "^3.4.19",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.5"
+  },
+  "dependencies": {
+    "use-sync-external-store": "^1.7.0"
+  }
+}

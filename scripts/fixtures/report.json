@@ -1,0 +1,21 @@
+{
+  "type": "doc",
+  "title": "Laporan bulanan",
+  "content": [
+    {"type":"paragraph","content":[{"type":"text","text":"Isi halaman pertama"}]},
+    {"type":"pageBreak","attrs":{"kind":"Page"}},
+    {"type":"paragraph","content":[{"type":"text","text":"Isi halaman kedua"}]}
+  ],
+  "layout": {"paper":"A5","width":14.8,"height":21,"landscape":true,"columns":2,"columnStyle":"Two"},
+  "runningParts": {
+    "differentFirst":true,
+    "number":"Bottom",
+    "header":{"independent":[],"documents":{
+      "0/first":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Kop utama"}]}]},
+      "0/default":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Kop lanjutan"}]}]}
+    }},
+    "footer":{"independent":[],"documents":{
+      "0/default":{"type":"doc","content":[{"type":"paragraph","content":[{"type":"text","text":"Arsip redaksi"}]}]}
+    }}
+  }
+}

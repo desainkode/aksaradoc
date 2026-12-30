@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="id" style="height:100%">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AksaraDoc · Standalone</title>
+  <link rel="stylesheet" href="./browser/aksaradoc.css">
+</head>
+<body style="margin:0;height:100%">
+  <div id="editor" style="height:100%"></div>
+  <script src="./browser/aksaradoc.global.js"></script>
+  <script>
+    AksaraDoc.mount(document.getElementById("editor"), {
+      autoSaveKey: "standalone",
+      documentTitle: "Catatan rapat",
+      defaultContent: "<h1>Catatan rapat</h1><p>Tanggal</p><h2>Agenda</h2><p></p><h2>Keputusan</h2><p></p>"
+    });
+  </script>
+</body>
+</html>

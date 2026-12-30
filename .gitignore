@@ -1,0 +1,16 @@
+node_modules/
+dist/
+releases/
+*.zip
+*.tgz
+*.log
+*.tsbuildinfo
+.env*
+.npmrc
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+/PRD.md
+/DESIGN.md
+/AUDIT.md
