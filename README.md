@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="https://raw.githubusercontent.com/desainkode/aksaradoc/main/docs/aksaradoc-logo.png" width="240" alt="AksaraDoc — Document Processor">
+</p>
+
 # AksaraDoc
 
 [![Versi demo di npm](https://img.shields.io/npm/v/@desainkode/aksaradoc/demo.svg)](https://www.npmjs.com/package/@desainkode/aksaradoc)
